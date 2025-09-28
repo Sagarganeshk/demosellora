@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Details - Sellora Marketplace</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">Sellora</a>
+                <nav class="nav">
+                    <a href="index.html">Home</a>
+                    <a href="shop.html">Shop</a>
+                    <div class="user-info" id="userInfo">
+                        <a href="cart.html" class="btn btn-secondary">Cart (<span id="cartCount">0</span>)</a>
+                        <a href="login.html" class="btn btn-secondary">Login</a>
+                        <a href="register.html" class="btn">Register</a>
+                    </div>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="alertContainer"></div>
+        
+        <div id="productDetail" style="display: none;">
+            <div class="product-detail">
+                <div>
+                    <img id="productImage" class="product-detail-image" src="" alt="Product Image">
+                </div>
+                <div class="product-detail-info">
+                    <h1 id="productName"></h1>
+                    <div id="productPrice" class="product-detail-price"></div>
+                    <div id="productRating" style="margin-bottom: 1rem;"></div>
+                    <p id="productDescription" class="product-detail-description"></p>
+                    
+                    <div class="product-detail-meta">
+                        <div>
+                            <strong>Seller:</strong> <span id="sellerName"></span>
+                        </div>
+                        <div>
+                            <strong>Stock:</strong> <span id="stockQuantity"></span>
+                        </div>
+                        <div>
+                            <strong>Category:</strong> <span id="productCategory"></span>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
+                        <label for="quantity">Quantity:</label>
+                        <input type="number" id="quantity" min="1" value="1" style="width: 80px; padding: 0.5rem; border: 1px solid #e9ecef; border-radius: 5px;">
+                        <button id="addToCartBtn" class="btn">Add to Cart</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="reviews-container">
+                <h2>Reviews</h2>
+                <div id="reviewsList"></div>
+                
+                <div id="reviewForm" style="display: none;">
+                    <h3>Write a Review</h3>
+                    <form id="newReviewForm">
+                        <div class="form-group">
+                            <label for="reviewRating">Rating</label>
+                            <select id="reviewRating" required>
+                                <option value="">Select rating</option>
+                                <option value="5">5 - Excellent</option>
+                                <option value="4">4 - Very Good</option>
+                                <option value="3">3 - Good</option>
+                                <option value="2">2 - Fair</option>
+                                <option value="1">1 - Poor</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="reviewComment">Comment</label>
+                            <textarea id="reviewComment" placeholder="Share your experience with this product..." maxlength="500"></textarea>
+                        </div>
+                        <button type="submit" class="btn">Submit Review</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div id="loadingMessage" class="loading">
+            <div class="spinner"></div>
+        </div>
+        
+        <div id="errorMessage" style="display: none; text-align: center; padding: 2rem;">
+            <h2>Product Not Found</h2>
+            <p>The product you're looking for doesn't exist or has been removed.</p>
+            <a href="shop.html" class="btn">Back to Shop</a>
+        </div>
+    </main>
+
+    <script src="js/auth.js"></script>
+    <script src="js/products.js"></script>
+    <script src="js/cart.js"></script>
+    <script>
+        let currentProduct = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCartCount();
+            updateUserInfo();
+            loadProduct();
+        });
+
+        async function loadProduct() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = urlParams.get('id');
+            
+            if (!productId) {
+                showError();
+                return;
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:3000/api/products/${productId}`);
+                const data = await response.json();
+                
+                if (data.success && data.data.product) {
+                    currentProduct = data.data.product;
+                    displayProduct(currentProduct);
+                    loadReviews(productId);
+                    checkReviewEligibility(productId);
+                } else {
+                    showError();
+                }
+            } catch (error) {
+                console.error('Error loading product:', error);
+                showError();
+            }
+        }
+
+        function displayProduct(product) {
+            document.getElementById('productImage').src = product.image_url || '/uploads/default-product.jpg';
+            document.getElementById('productName').textContent = product.name;
+            document.getElementById('productPrice').textContent = `$${product.price.toFixed(2)}`;
+            document.getElementById('productDescription').textContent = product.description;
+            document.getElementById('sellerName').textContent = product.seller_name;
+            document.getElementById('stockQuantity').textContent = product.stock_quantity;
+            document.getElementById('productCategory').textContent = product.category;
+            
+            // Update page title
+            document.title = `${product.name} - Sellora Marketplace`;
+            
+            // Show product detail
+            document.getElementById('productDetail').style.display = 'block';
+            document.getElementById('loadingMessage').style.display = 'none';
+        }
+
+        async function loadReviews(productId) {
+            try {
+                const response = await fetch(`http://localhost:3000/api/reviews/product/${productId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayReviews(data.data.reviews);
+                }
+            } catch (error) {
+                console.error('Error loading reviews:', error);
+            }
+        }
+
+        function displayReviews(reviews) {
+            const reviewsList = document.getElementById('reviewsList');
+            
+            if (reviews.length === 0) {
+                reviewsList.innerHTML = '<p style="text-align: center; color: #666;">No reviews yet. Be the first to review this product!</p>';
+                return;
+            }
+            
+            reviewsList.innerHTML = reviews.map(review => `
+                <div class="review-item">
+                    <div class="review-header">
+                        <span class="review-author">${review.buyer_name}</span>
+                        <span class="review-rating">${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}</span>
+                    </div>
+                    <div class="review-comment">${review.comment || 'No comment provided.'}</div>
+                </div>
+            `).join('');
+        }
+
+        async function checkReviewEligibility(productId) {
+            const user = getCurrentUser();
+            if (!user) return;
+            
+            try {
+                const response = await fetch(`/api/reviews/product/${productId}`, {
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    }
+                });
+                
+                // Check if user can review (this would need a separate endpoint)
+                // For now, show the form for logged-in users
+                document.getElementById('reviewForm').style.display = 'block';
+            } catch (error) {
+                console.error('Error checking review eligibility:', error);
+            }
+        }
+
+        function showError() {
+            document.getElementById('loadingMessage').style.display = 'none';
+            document.getElementById('errorMessage').style.display = 'block';
+        }
+
+        document.getElementById('addToCartBtn').addEventListener('click', function() {
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const maxQuantity = currentProduct.stock_quantity;
+            
+            if (quantity > maxQuantity) {
+                showAlert(`Only ${maxQuantity} items available in stock`, 'error');
+                return;
+            }
+            
+            addToCart(currentProduct.id, quantity);
+        });
+
+        document.getElementById('newReviewForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const rating = document.getElementById('reviewRating').value;
+            const comment = document.getElementById('reviewComment').value;
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/reviews', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    },
+                    body: JSON.stringify({
+                        product_id: currentProduct.id,
+                        rating: parseInt(rating),
+                        comment: comment
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showAlert('Review submitted successfully!', 'success');
+                    document.getElementById('newReviewForm').reset();
+                    loadReviews(currentProduct.id);
+                } else {
+                    showAlert(data.message || 'Failed to submit review', 'error');
+                }
+            } catch (error) {
+                console.error('Error submitting review:', error);
+                showAlert('Error submitting review. Please try again.', 'error');
+            }
+        });
+
+        function updateUserInfo() {
+            const userInfo = document.getElementById('userInfo');
+            const user = getCurrentUser();
+            
+            if (user) {
+                userInfo.innerHTML = `
+                    <span>Welcome, ${user.username}!</span>
+                    <a href="cart.html" class="btn btn-secondary">Cart (<span id="cartCount">0</span>)</a>
+                    ${user.role === 'seller' ? '<a href="dashboard.html" class="btn btn-secondary">Dashboard</a>' : ''}
+                    ${user.role === 'admin' ? '<a href="admin.html" class="btn btn-warning">Admin</a>' : ''}
+                    <button onclick="logout()" class="btn btn-danger">Logout</button>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
+

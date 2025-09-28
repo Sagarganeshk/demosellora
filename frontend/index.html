@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sellora Marketplace - Home</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">Sellora</a>
+                <nav class="nav">
+                    <a href="index.html">Home</a>
+                    <a href="shop.html">Shop</a>
+                    <div class="user-info" id="userInfo">
+                        <a href="login.html" class="btn btn-secondary">Login</a>
+                        <a href="register.html" class="btn">Register</a>
+                    </div>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <div style="text-align: center; padding: 4rem 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 10px; margin: 2rem 0;">
+                <h1 style="font-size: 3rem; margin-bottom: 1rem;">Welcome to Sellora</h1>
+                <p style="font-size: 1.2rem; margin-bottom: 2rem;">Your trusted marketplace for unique products from verified sellers</p>
+                <a href="shop.html" class="btn" style="font-size: 1.1rem; padding: 1rem 2rem;">Start Shopping</a>
+            </div>
+        </section>
+
+        <section class="features">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; margin: 3rem 0;">
+                <div style="background: white; padding: 2rem; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); text-align: center;">
+                    <h3 style="color: #333; margin-bottom: 1rem;">🛡️ Safe & Secure</h3>
+                    <p style="color: #666;">All transactions are protected with our escrow system. Your money is safe until you receive your order.</p>
+                </div>
+                <div style="background: white; padding: 2rem; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); text-align: center;">
+                    <h3 style="color: #333; margin-bottom: 1rem;">⭐ Verified Sellers</h3>
+                    <p style="color: #666;">All sellers are verified and approved by our admin team. Quality guaranteed.</p>
+                </div>
+                <div style="background: white; padding: 2rem; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); text-align: center;">
+                    <h3 style="color: #333; margin-bottom: 1rem;">💬 Real Reviews</h3>
+                    <p style="color: #666;">Read authentic reviews from verified buyers who have actually purchased the products.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="recent-products">
+            <h2 style="text-align: center; margin: 3rem 0 2rem 0; color: #333;">Featured Products</h2>
+            <div class="products-grid" id="featuredProducts">
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+            <div style="text-align: center; margin: 2rem 0;">
+                <a href="shop.html" class="btn">View All Products</a>
+            </div>
+        </section>
+    </main>
+
+    <footer style="background: #333; color: white; text-align: center; padding: 2rem 0; margin-top: 4rem;">
+        <div class="container">
+            <p>&copy; 2024 Sellora Marketplace. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script src="js/products.js"></script>
+    <script>
+        // Load featured products on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadFeaturedProducts();
+        });
+
+        async function loadFeaturedProducts() {
+            try {
+                const response = await fetch('http://localhost:3000/api/products?limit=6');
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayProducts(data.data.products, 'featuredProducts');
+                } else {
+                    document.getElementById('featuredProducts').innerHTML = 
+                        '<p style="text-align: center; color: #666;">No products available at the moment.</p>';
+                }
+            } catch (error) {
+                console.error('Error loading featured products:', error);
+                document.getElementById('featuredProducts').innerHTML = 
+                    '<p style="text-align: center; color: #666;">Error loading products. Please try again later.</p>';
+            }
+        }
+    </script>
+</body>
+</html>
+

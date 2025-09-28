@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop - Sellora Marketplace</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">Sellora</a>
+                <nav class="nav">
+                    <a href="index.html">Home</a>
+                    <a href="shop.html">Shop</a>
+                    <div class="user-info" id="userInfo">
+                        <a href="cart.html" class="btn btn-secondary">Cart (<span id="cartCount">0</span>)</a>
+                        <a href="login.html" class="btn btn-secondary">Login</a>
+                        <a href="register.html" class="btn">Register</a>
+                    </div>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin: 2rem 0;">
+            <h1 style="color: #333;">Shop Products</h1>
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <input type="text" id="searchInput" placeholder="Search products..." style="padding: 0.5rem; border: 1px solid #e9ecef; border-radius: 5px; width: 300px;">
+                <button id="searchBtn" class="btn btn-secondary">Search</button>
+            </div>
+        </div>
+        
+        <div id="alertContainer"></div>
+        
+        <div class="products-grid" id="productsGrid">
+            <div class="loading">
+                <div class="spinner"></div>
+            </div>
+        </div>
+        
+        <div style="text-align: center; margin: 2rem 0;">
+            <button id="loadMoreBtn" class="btn" style="display: none;">Load More Products</button>
+        </div>
+    </main>
+
+    <script src="js/auth.js"></script>
+    <script src="js/products.js"></script>
+    <script src="js/cart.js"></script>
+    <script>
+        let currentPage = 1;
+        let currentSearch = '';
+        let isLoading = false;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadProducts();
+            updateCartCount();
+            updateUserInfo();
+        });
+
+        document.getElementById('searchBtn').addEventListener('click', function() {
+            currentSearch = document.getElementById('searchInput').value;
+            currentPage = 1;
+            loadProducts();
+        });
+
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                currentSearch = this.value;
+                currentPage = 1;
+                loadProducts();
+            }
+        });
+
+        document.getElementById('loadMoreBtn').addEventListener('click', function() {
+            currentPage++;
+            loadProducts(true);
+        });
+
+        async function loadProducts(append = false) {
+            if (isLoading) return;
+            
+            isLoading = true;
+            
+            try {
+                let url = `/api/products?page=${currentPage}&limit=12`;
+                if (currentSearch) {
+                    url = `/api/products?search=${encodeURIComponent(currentSearch)}&page=${currentPage}&limit=12`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success) {
+                    if (append) {
+                        displayProducts(data.data.products, 'productsGrid', true);
+                    } else {
+                        displayProducts(data.data.products, 'productsGrid');
+                    }
+                    
+                    // Show/hide load more button
+                    const loadMoreBtn = document.getElementById('loadMoreBtn');
+                    if (data.data.pagination && data.data.pagination.hasMore) {
+                        loadMoreBtn.style.display = 'inline-block';
+                    } else {
+                        loadMoreBtn.style.display = 'none';
+                    }
+                } else {
+                    showAlert(data.message || 'Failed to load products', 'error');
+                }
+            } catch (error) {
+                console.error('Error loading products:', error);
+                showAlert('Error loading products. Please try again later.', 'error');
+            } finally {
+                isLoading = false;
+            }
+        }
+
+        function updateUserInfo() {
+            const userInfo = document.getElementById('userInfo');
+            const user = getCurrentUser();
+            
+            if (user) {
+                userInfo.innerHTML = `
+                    <span>Welcome, ${user.username}!</span>
+                    <a href="cart.html" class="btn btn-secondary">Cart (<span id="cartCount">0</span>)</a>
+                    ${user.role === 'seller' ? '<a href="dashboard.html" class="btn btn-secondary">Dashboard</a>' : ''}
+                    ${user.role === 'admin' ? '<a href="admin.html" class="btn btn-warning">Admin</a>' : ''}
+                    <button onclick="logout()" class="btn btn-danger">Logout</button>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
+

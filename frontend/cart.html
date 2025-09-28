@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart - Sellora Marketplace</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">Sellora</a>
+                <nav class="nav">
+                    <a href="index.html">Home</a>
+                    <a href="shop.html">Shop</a>
+                    <div class="user-info" id="userInfo">
+                        <a href="cart.html" class="btn btn-secondary">Cart (<span id="cartCount">0</span>)</a>
+                        <a href="login.html" class="btn btn-secondary">Login</a>
+                        <a href="register.html" class="btn">Register</a>
+                    </div>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <h1 style="margin: 2rem 0; color: #333;">Shopping Cart</h1>
+        
+        <div id="alertContainer"></div>
+        
+        <div id="cartContainer">
+            <div class="loading">
+                <div class="spinner"></div>
+            </div>
+        </div>
+        
+        <div id="emptyCart" style="display: none; text-align: center; padding: 4rem 0;">
+            <h2 style="color: #666; margin-bottom: 1rem;">Your cart is empty</h2>
+            <p style="color: #888; margin-bottom: 2rem;">Add some products to get started!</p>
+            <a href="shop.html" class="btn">Continue Shopping</a>
+        </div>
+        
+        <div id="checkoutSection" style="display: none;">
+            <div class="cart-container">
+                <h2>Checkout</h2>
+                <form id="checkoutForm">
+                    <div class="form-group">
+                        <label for="shippingAddress">Shipping Address</label>
+                        <textarea id="shippingAddress" name="shippingAddress" required placeholder="Enter your complete shipping address..."></textarea>
+                    </div>
+                    <div class="cart-total">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <span style="font-size: 1.2rem; font-weight: bold;">Total:</span>
+                            <span id="totalAmount" class="cart-total-amount">$0.00</span>
+                        </div>
+                        <button type="submit" class="btn" style="width: 100%; font-size: 1.1rem; padding: 1rem;">Place Order</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/auth.js"></script>
+    <script src="js/cart.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCartCount();
+            updateUserInfo();
+            loadCart();
+        });
+
+        function loadCart() {
+            const cart = getCart();
+            
+            if (cart.length === 0) {
+                showEmptyCart();
+                return;
+            }
+            
+            displayCart(cart);
+        }
+
+        function showEmptyCart() {
+            document.getElementById('cartContainer').style.display = 'none';
+            document.getElementById('emptyCart').style.display = 'block';
+            document.getElementById('checkoutSection').style.display = 'none';
+        }
+
+        async function displayCart(cart) {
+            const cartContainer = document.getElementById('cartContainer');
+            let total = 0;
+            
+            try {
+                // Fetch product details for all items in cart
+                const productPromises = cart.map(item => 
+                    fetch(`http://localhost:3000/api/products/${item.productId}`)
+                        .then(response => response.json())
+                        .then(data => ({ ...item, product: data.data.product }))
+                );
+                
+                const cartItems = await Promise.all(productPromises);
+                
+                cartContainer.innerHTML = `
+                    <div class="cart-container">
+                        <h2>Cart Items</h2>
+                        ${cartItems.map(item => {
+                            const itemTotal = item.product.price * item.quantity;
+                            total += itemTotal;
+                            
+                            return `
+                                <div class="cart-item">
+                                    <img src="${item.product.image_url || '/uploads/default-product.jpg'}" alt="${item.product.name}" class="cart-item-image">
+                                    <div class="cart-item-info">
+                                        <div class="cart-item-name">${item.product.name}</div>
+                                        <div class="cart-item-price">$${item.product.price.toFixed(2)} each</div>
+                                        <div style="color: #666; font-size: 0.9rem;">Seller: ${item.product.seller_name}</div>
+                                    </div>
+                                    <div class="cart-item-quantity">
+                                        <button onclick="updateQuantity(${item.productId}, ${item.quantity - 1})" class="btn btn-secondary" style="padding: 0.25rem 0.5rem;">-</button>
+                                        <input type="number" value="${item.quantity}" min="1" max="${item.product.stock_quantity}" class="quantity-input" onchange="updateQuantity(${item.productId}, this.value)">
+                                        <button onclick="updateQuantity(${item.productId}, ${item.quantity + 1})" class="btn btn-secondary" style="padding: 0.25rem 0.5rem;">+</button>
+                                    </div>
+                                    <div style="text-align: right;">
+                                        <div style="font-weight: bold; color: #28a745; margin-bottom: 0.5rem;">$${itemTotal.toFixed(2)}</div>
+                                        <button onclick="removeFromCart(${item.productId})" class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;">Remove</button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                
+                // Update total and show checkout section
+                document.getElementById('totalAmount').textContent = `$${total.toFixed(2)}`;
+                document.getElementById('checkoutSection').style.display = 'block';
+                
+            } catch (error) {
+                console.error('Error loading cart:', error);
+                cartContainer.innerHTML = '<p style="text-align: center; color: #666;">Error loading cart items. Please try again.</p>';
+            }
+        }
+
+        function updateQuantity(productId, newQuantity) {
+            const cart = getCart();
+            const itemIndex = cart.findIndex(item => item.productId === productId);
+            
+            if (itemIndex !== -1) {
+                if (newQuantity <= 0) {
+                    removeFromCart(productId);
+                } else {
+                    cart[itemIndex].quantity = parseInt(newQuantity);
+                    saveCart(cart);
+                    loadCart();
+                    updateCartCount();
+                }
+            }
+        }
+
+        function removeFromCart(productId) {
+            const cart = getCart();
+            const updatedCart = cart.filter(item => item.productId !== productId);
+            saveCart(updatedCart);
+            loadCart();
+            updateCartCount();
+        }
+
+        document.getElementById('checkoutForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const user = getCurrentUser();
+            if (!user) {
+                showAlert('Please login to place an order', 'error');
+                window.location.href = 'login.html';
+                return;
+            }
+            
+            const cart = getCart();
+            if (cart.length === 0) {
+                showAlert('Your cart is empty', 'error');
+                return;
+            }
+            
+            const shippingAddress = document.getElementById('shippingAddress').value;
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/orders', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    },
+                    body: JSON.stringify({
+                        items: cart,
+                        shipping_address: shippingAddress
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Clear cart
+                    clearCart();
+                    updateCartCount();
+                    
+                    showAlert('Order placed successfully!', 'success');
+                    
+                    // Redirect to orders page or show success message
+                    setTimeout(() => {
+                        window.location.href = 'shop.html';
+                    }, 2000);
+                } else {
+                    showAlert(data.message || 'Failed to place order', 'error');
+                }
+            } catch (error) {
+                console.error('Error placing order:', error);
+                showAlert('Error placing order. Please try again.', 'error');
+            }
+        });
+
+        function updateUserInfo() {
+            const userInfo = document.getElementById('userInfo');
+            const user = getCurrentUser();
+            
+            if (user) {
+                userInfo.innerHTML = `
+                    <span>Welcome, ${user.username}!</span>
+                    <a href="cart.html" class="btn btn-secondary">Cart (<span id="cartCount">0</span>)</a>
+                    ${user.role === 'seller' ? '<a href="dashboard.html" class="btn btn-secondary">Dashboard</a>' : ''}
+                    ${user.role === 'admin' ? '<a href="admin.html" class="btn btn-warning">Admin</a>' : ''}
+                    <button onclick="logout()" class="btn btn-danger">Logout</button>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
+
